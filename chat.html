@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Email Finder Chat</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f5f5f5;
+            display: flex;
+            justify-content: center;
+
+        }
+
+        .chat-container {
+            width: 600px;
+            background: #009aff;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 16px;
+            display: flex;
+            height: auto;
+            flex-direction: column;
+            max-height: min(120vh, 700px);
+            opacity: 0.7;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            scroll-behavior: smooth;
+            box-sizing: border-box;
+        }
+
+        .message {
+            margin-bottom: 10px;
+            white-space: pre-wrap;
+        }
+
+        .user {
+            font-weight: bold;
+            color: #333;
+        }
+
+        .assistant {
+            background: #eef3ff;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 4px;
+        }
+
+        .input-area {
+            display: flex;
+            gap: 8px;
+        }
+
+        input {
+            flex: 1;
+            padding: 8px;
+            font-size: 14px;
+        }
+
+        button {
+            padding: 8px 12px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="chat-container">
+    <div class="messages" id="messages"></div>
+
+    <div class="input-area">
+        <input
+                id="userInput"
+                placeholder="Ask for a professional email..."
+                onkeydown="if(event.key==='Enter') sendMessage()"
+        />
+        <button onclick="sendMessage()">Send</button>
+    </div>
+</div>
+
+<script>
+    async function sendMessage() {
+        const input = document.getElementById("userInput");
+        const text = input.value.trim();
+        if (!text) return;
+
+        addMessage("You", text);
+        input.value = "";
+
+        const thinkingMessage = addMessage("Assistant", "Thinking");
+        const contentEl = thinkingMessage.querySelector(".content");
+
+        let dots = 0;
+        const thinkingInterval = setInterval(() => {
+            dots = (dots + 1) % 4;
+            contentEl.textContent = "Thinking" + ".".repeat(dots);
+        }, 400);
+
+        try {
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({message: text})
+            });
+
+            const data = await response.json();
+
+            clearInterval(thinkingInterval);
+            contentEl.textContent = data.message;
+
+        } catch (err) {
+            clearInterval(thinkingInterval);
+            contentEl.textContent = "Error contacting the server";
+        }
+    }
+
+    function addMessage(sender, text) {
+        const messages = document.getElementById("messages");
+
+        const threshold = 100;
+        const isNearBottom =
+            messages.scrollHeight - messages.scrollTop - messages.clientHeight < threshold;
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "message";
+
+        const label = document.createElement("div");
+        label.className = "user";
+        label.textContent = sender + ":";
+
+        const content = document.createElement("div");
+        content.className = "content";
+
+        if (sender !== "You") {
+            content.classList.add("assistant");
+        }
+
+        content.textContent = text;
+        wrapper.appendChild(label);
+        wrapper.appendChild(content);
+        messages.appendChild(wrapper);
+
+        if (isNearBottom) {
+            requestAnimationFrame(() => {
+                messages.scrollTop = messages.scrollHeight;
+            });
+        }
+
+        return wrapper;
+    }
+</script>
+
+</body>
+</html>
